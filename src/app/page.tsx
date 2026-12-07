@@ -644,7 +644,7 @@ export default function AppMain() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `TU_Project_Submissions_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `TRU_Project_Submissions_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -751,8 +751,8 @@ export default function AppMain() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-extrabold shadow-md shadow-emerald-500/20 text-base">
-              TU
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-extrabold shadow-md shadow-emerald-500/20 text-sm">
+              TRU
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -771,7 +771,7 @@ export default function AppMain() {
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                มหาวิทยาลัยธรรมศาสตร์ • ระบบรับส่งโครงงานและแจ้งเตือนผ่าน LINE
+                มหาวิทยาลัยธนบุรี • ระบบรับส่งโครงงานและแจ้งเตือนผ่าน LINE
               </p>
             </div>
           </div>
@@ -2232,7 +2232,7 @@ export default function AppMain() {
                   <strong>ตั้งค่าข้อมูล LIFF:</strong>
                   <ul className="list-disc pl-5 mt-1 space-y-1 text-slate-600">
                     <li>
-                      <strong>LIFF app name:</strong> เช่น <code>ฟอร์มส่งโครงงาน มธ</code>
+                      <strong>LIFF app name:</strong> เช่น <code>ฟอร์มส่งโครงงาน ม.ธนบุรี</code>
                     </li>
                     <li>
                       <strong>Size:</strong> เลือก <code>Full</code> (เปิดเต็มหน้าจอมือถือ)
@@ -2281,7 +2281,7 @@ export default function AppMain() {
                   <strong>ใส่ Environment Variables บน Vercel:</strong> นำค่า <code className="bg-white px-1.5 py-0.5 rounded font-mono">LINE_CHANNEL_ACCESS_TOKEN</code> และ <code className="bg-white px-1.5 py-0.5 rounded font-mono">LINE_ADVISOR_USER_ID</code> ไปใส่ในแท็บ Environment Variables ของ Vercel
                 </li>
                 <li>
-                  <strong>กด Deploy:</strong> คุณจะได้ลิงก์เว็บไซต์ เช่น <code className="bg-white px-1.5 py-0.5 rounded font-mono">https://tu-project-tracker.vercel.app</code> ส่งให้นักศึกษาและอาจารย์เปิดใช้งานได้จากทุกที่ทั่วโลกทันทีครับ!
+                  <strong>กด Deploy:</strong> คุณจะได้ลิงก์เว็บไซต์ เช่น <code className="bg-white px-1.5 py-0.5 rounded font-mono">https://project-tracking-system-for-advisor.vercel.app</code> ส่งให้นักศึกษาและอาจารย์เปิดใช้งานได้จากทุกที่ทั่วโลกทันทีครับ!
                 </li>
               </ol>
             </div>
