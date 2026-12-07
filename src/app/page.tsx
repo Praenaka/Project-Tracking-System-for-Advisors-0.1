@@ -949,26 +949,6 @@ export default function AppMain() {
                 หน้ารายงานสำหรับอาจารย์ ({submissions.length})
               </button>
               <button
-                onClick={() => setActiveTab("FORM")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "FORM"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-200"
-                  }`}
-              >
-                <Upload className="w-3.5 h-3.5" />
-                ดูแบบฟอร์มส่งงาน (มุมมองนักศึกษา)
-              </button>
-              <button
-                onClick={() => setActiveTab("LINE_PREVIEW")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "LINE_PREVIEW"
-                    ? "bg-[#06C755] text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-200"
-                  }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                ตัวอย่างการแจ้งเตือนใน LINE
-              </button>
-              <button
                 onClick={() => setActiveTab("SETTINGS")}
                 className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "SETTINGS"
                     ? "bg-slate-900 text-white shadow-xs"
@@ -976,7 +956,7 @@ export default function AppMain() {
                   }`}
               >
                 <Settings className="w-3.5 h-3.5" />
-                ⚙️ คู่มือและวิธีใช้งานจริง (LINE API)
+                สถานะการเชื่อมต่อระบบ
               </button>
             </div>
           </div>
