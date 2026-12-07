@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
+import truLogo from "./tru-logo.jpg";
 
 export const metadata: Metadata = {
   title: "ระบบติดตามโครงงานสำหรับอาจารย์ที่ปรึกษา มหาวิทยาลัยธนบุรี (TRU)",
   description: "ระบบติดตามและตรวจความคืบหน้าโครงงาน มหาวิทยาลัยธนบุรี ผ่าน LINE Messaging API",
+  icons: {
+    icon: truLogo.src,
+    apple: truLogo.src,
+  },
 };
 
 export default function RootLayout({

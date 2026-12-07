@@ -38,6 +38,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { SubmissionItem, UserRole, ProjectStatus } from "@/lib/types";
+import truLogo from "./tru-logo.jpg";
 
 export interface LiffProfile {
   userId: string;
@@ -751,9 +752,11 @@ export default function AppMain() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-extrabold shadow-md shadow-emerald-500/20 text-sm">
-              TRU
-            </div>
+            <img
+              src={truLogo.src}
+              alt="ตรามหาวิทยาลัยธนบุรี"
+              className="w-11 h-11 object-contain shrink-0 drop-shadow-xs"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-none">
