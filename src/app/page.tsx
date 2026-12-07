@@ -44,7 +44,6 @@ export interface LiffProfile {
   displayName: string;
   pictureUrl?: string;
   statusMessage?: string;
-  isMock?: boolean;
 }
 
 export default function AppMain() {
@@ -162,7 +161,6 @@ export default function AppMain() {
           displayName: profile.displayName,
           pictureUrl: profile.pictureUrl,
           statusMessage: profile.statusMessage,
-          isMock: false,
         };
         setLiffProfile(userProfile);
 
@@ -418,8 +416,8 @@ export default function AppMain() {
       alert("กรุณากรอกรหัสนักศึกษา");
       return;
     }
-    if (!formData.lineId.trim()) {
-      alert("กรุณากรอก ID Line สำหรับรับแจ้งเตือน");
+    if (!formData.lineId.trim() || !formData.lineId.startsWith("U") || formData.lineId.length <= 20) {
+      alert("กรุณากดปุ่ม 'เข้าสู่ระบบด้วย LINE' เพื่อเชื่อมต่อบัญชี LINE ก่อนส่งโครงงานครับ (ระบบต้องใช้บัญชี LINE จริงในการแจ้งเตือนผลตรวจ)");
       return;
     }
     if (!selectedFile) {
@@ -462,7 +460,7 @@ export default function AppMain() {
           projectTitle: "",
           groupName: "",
           department: "วิทยาการคอมพิวเตอร์",
-          studentName: liffProfile ? (liffProfile.isMock ? "นายธนกฤต วิเศษ" : liffProfile.displayName) : "",
+          studentName: liffProfile ? liffProfile.displayName : "",
           studentId: "",
           lineId: liffProfile ? liffProfile.userId : "",
           lineDisplayName: liffProfile ? liffProfile.displayName : "",
@@ -524,7 +522,11 @@ export default function AppMain() {
       const data = await res.json();
 
       if (data.success) {
-        setToastMessage(`📱 ส่งโน้ตและอัปเดตสถานะโครงงานไปยัง LINE "${activeModalItem.lineId}" เรียบร้อยแล้ว!`);
+        setToastMessage(
+          data.lineResult?.success
+            ? `📱 ส่งโน้ตและอัปเดตสถานะโครงงานเข้า LINE นักศึกษาเรียบร้อยแล้ว!`
+            : `⚠️ ${data.message || "บันทึกโน้ตลงระบบแล้ว แต่ไม่สามารถส่งเข้า LINE ได้"}`
+        );
         setTimeout(() => setToastMessage(null), 6000);
         setNoteInput("");
         setActiveModalItem(null);
@@ -726,7 +728,7 @@ export default function AppMain() {
                   </span>
                 ) : (
                   <span className="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                    โหมดจำลอง (Simulator)
+                    ยังไม่ได้เชื่อมต่อ LINE
                   </span>
                 )}
               </div>
@@ -826,13 +828,13 @@ export default function AppMain() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
 
         {/* ============================================================== */}
-        {/* 1. หน้า LOGIN (Mockup User: Admin & General)                   */}
+        {/* 1. หน้า LOGIN (Admin & General)                                */}
         {/* ============================================================== */}
         {currentUser === null && (
           <div className="max-w-3xl mx-auto py-10 space-y-8 text-center">
             <div className="space-y-3">
               <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full uppercase tracking-wider">
-                1. หน้าเข้าสู่ระบบ (Mockup Login)
+                เข้าสู่ระบบติดตามโครงงาน
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 เข้าสู่ระบบเพื่อใช้งานระบบติดตามโครงงาน
@@ -927,13 +929,8 @@ export default function AppMain() {
                           {liffProfile.displayName}
                         </h4>
                         <span className="inline-flex items-center gap-1 bg-[#06C755] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                          <CheckCircle2 className="w-3 h-3" /> LIFF เชื่อมต่อสำเร็จ
+                          <CheckCircle2 className="w-3 h-3" /> เชื่อมต่อ LINE สำเร็จ
                         </span>
-                        {liffProfile.isMock && (
-                          <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            โหมดทดสอบ
-                          </span>
-                        )}
                       </div>
                       <p className="text-[11px] text-emerald-800 font-mono mt-0.5">
                         LINE User ID: <span className="font-bold">{liffProfile.userId}</span>
@@ -1059,41 +1056,48 @@ export default function AppMain() {
                   </div>
                 </div>
 
-                {/* 6. ID Line สำหรับรับแจ้งเตือน */}
+                {/* 6. เชื่อมต่อบัญชี LINE สำหรับรับแจ้งเตือน */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="font-bold text-slate-700 block">
-                      6. LINE User ID สำหรับรับการแจ้งเตือนผลตรวจ <span className="text-rose-500">*</span>
+                      6. บัญชี LINE สำหรับรับการแจ้งเตือนผลตรวจ <span className="text-rose-500">*</span>
                     </label>
-                    {liffProfile && (
-                      <span className="text-[11px] text-[#06C755] font-bold flex items-center gap-1">
-                        <CheckCircle className="w-3.5 h-3.5" /> ดึงรหัสจาก LINE LIFF อัตโนมัติ
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      value={formData.lineId}
-                      onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
-                      placeholder="เช่น U41bd7b5a88f4dff8fd2ea69d9b34a873 หรือรหัสบัญชี LINE"
-                      className={`w-full p-3 rounded-xl border focus:outline-none focus:ring-2 font-mono text-xs ${
-                        formData.lineId.startsWith("U") && formData.lineId.length > 20
-                          ? "border-emerald-300 bg-emerald-50/40 text-emerald-900 focus:ring-emerald-500"
-                          : "border-slate-300 bg-white text-slate-900 focus:ring-emerald-500"
-                      }`}
-                    />
                     {formData.lineId.startsWith("U") && formData.lineId.length > 20 && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Check className="w-3 h-3" /> รหัสส่ง LINE ได้จริง
+                      <span className="text-[11px] text-[#06C755] font-bold flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5" /> เชื่อมต่อบัญชี LINE สำเร็จ
                       </span>
                     )}
                   </div>
+                  {formData.lineId.startsWith("U") && formData.lineId.length > 20 ? (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        readOnly
+                        required
+                        value={formData.lineId}
+                        className="w-full p-3 rounded-xl border border-emerald-300 bg-emerald-50/40 text-emerald-900 font-mono text-xs focus:outline-none"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Check className="w-3 h-3" /> พร้อมรับแจ้งเตือนทาง LINE
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-slate-700">
+                        กรุณากดปุ่มด้านขวาเพื่อเชื่อมต่อบัญชี LINE ของคุณ (ไม่ต้องพิมพ์รหัสเอง)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleLiffLogin}
+                        className="px-4 py-2 bg-[#06C755] hover:bg-[#05a948] text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition"
+                      >
+                        <Smartphone className="w-3.5 h-3.5" />
+                        เข้าสู่ระบบด้วย LINE
+                      </button>
+                    </div>
+                  )}
                   <p className="text-[11px] text-slate-500">
-                    {formData.lineId.startsWith("U") && formData.lineId.length > 20
-                      ? "✓ รูปแบบรหัสถูกต้อง (ขึ้นต้นด้วย U 33 หลัก) ระบบจะส่ง Push Message ข้อความโน้ตตรงเข้าแอป LINE มือถือนักศึกษาได้ทันที"
-                      : "💡 ข้อความจะแจ้งเตือนเข้าแอป LINE บนมือถือได้จริงเมื่อรหัสเป็น User ID (ขึ้นต้นด้วย U) หรือกด 'เข้าสู่ระบบด้วย LINE' ด้านบน"}
+                    ✓ เมื่ออาจารย์ตรวจงานและส่งโน้ต ระบบจะแจ้งเตือนตรงเข้าแอป LINE บัญชีที่เชื่อมต่อไว้ทันที
                   </p>
                 </div>
 
@@ -1691,8 +1695,8 @@ export default function AppMain() {
                             <CheckCircle2 className="w-3 h-3 text-[#06C755]" /> ส่งเข้า LINE มือถือนักศึกษาได้จริง
                           </span>
                         ) : (
-                          <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                            ⚠️ โหมดจำลอง (รหัสไม่ใช่ LINE User ID)
+                          <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                            ⚠️ นักศึกษายังไม่ได้เชื่อมบัญชี LINE (ส่งเข้า LINE ไม่ได้)
                           </span>
                         )}
                       </div>
@@ -1835,7 +1839,7 @@ export default function AppMain() {
         )}
 
         {/* ============================================================== */}
-        {/* 4. LINE NOTIFICATION SIMULATOR PREVIEW                         */}
+        {/* 4. LINE NOTIFICATION PREVIEW                                   */}
         {/* ============================================================== */}
         {currentUser === "admin" && isAdminAuthenticated && activeTab === "LINE_PREVIEW" && (
           <div className="max-w-4xl mx-auto space-y-6">
@@ -1967,7 +1971,7 @@ export default function AppMain() {
                     <p className="text-xs text-slate-500 mt-0.5">
                       {lineStatus.isConfigured
                         ? `เชื่อมต่อกับ LINE อาจารย์เรียบร้อยแล้ว (${lineStatus.advisorIdMasked})`
-                        : "ปัจจุบันอยู่ในโหมดจำลอง (ยังไม่ได้เชื่อมต่อ Token ของจริง)"}
+                        : "ยังไม่ได้เชื่อมต่อ LINE Messaging API"}
                     </p>
                   </div>
                 </div>
@@ -1979,7 +1983,7 @@ export default function AppMain() {
                       : "bg-amber-100 text-amber-800"
                   }`}
                 >
-                  {lineStatus.isConfigured ? "พร้อมใช้งานจริง" : "โหมดจำลอง"}
+                  {lineStatus.isConfigured ? "พร้อมใช้งานจริง" : "ยังไม่เชื่อมต่อ"}
                 </span>
               </div>
 

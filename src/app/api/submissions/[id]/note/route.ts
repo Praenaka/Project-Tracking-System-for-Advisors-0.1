@@ -43,7 +43,7 @@ export async function POST(
       content: noteText,
       sentAt: new Date().toISOString(),
       sentToLineId: submission.lineId,
-      deliveryStatus: lineResult.mode === "REAL_LINE" ? "SENT" : "SIMULATED",
+      deliveryStatus: lineResult.success ? "SENT" : "FAILED",
     };
 
     const nextNotes = Array.isArray(submission.notes) ? [newNote, ...submission.notes] : [newNote];
@@ -54,7 +54,9 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: "บันทึกและส่งโน้ตกลับไปยัง LINE นักศึกษาเรียบร้อยแล้ว",
+      message: lineResult.success
+        ? "บันทึกและส่งโน้ตเข้า LINE นักศึกษาเรียบร้อยแล้ว"
+        : `บันทึกโน้ตในระบบแล้ว แต่ส่งเข้า LINE ไม่ได้ (${lineResult.message})`,
       data: updated,
       lineResult,
     });

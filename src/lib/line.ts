@@ -1,5 +1,4 @@
-// ฟังก์ชันจัดการการส่งข้อความผ่าน LINE Messaging API
-// รองรับทั้งการส่ง LINE จริง (เมื่อมี LINE_CHANNEL_ACCESS_TOKEN) และโหมดจำลอง (Simulator)
+// ฟังก์ชันจัดการการส่งข้อความผ่าน LINE Messaging API (ใช้งานจริง)
 
 import fs from "fs";
 import path from "path";
@@ -60,7 +59,7 @@ interface SendStudentPayload {
 
 export async function sendLineToAdvisor(payload: SendAdvisorPayload): Promise<{
   success: boolean;
-  mode: "REAL_LINE" | "SIMULATED";
+  mode: "REAL_LINE";
   message: string;
   details?: any;
 }> {
@@ -197,18 +196,16 @@ export async function sendLineToAdvisor(payload: SendAdvisorPayload): Promise<{
     }
   }
 
-  // โหมดจำลอง (Simulated Mode) เมื่อยังไม่ได้ใส่ Token จริง
   return {
-    success: true,
-    mode: "SIMULATED",
-    message: `[จำลอง] ส่งแจ้งเตือนโครงการ "${payload.projectTitle}" เข้า LINE อาจารย์สำเร็จ (จำลองการทำงาน)`,
-    details: flexMessage,
+    success: false,
+    mode: "REAL_LINE",
+    message: "ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN หรือ LINE_ADVISOR_USER_ID",
   };
 }
 
 export async function sendLineToStudent(payload: SendStudentPayload): Promise<{
   success: boolean;
-  mode: "REAL_LINE" | "SIMULATED";
+  mode: "REAL_LINE";
   message: string;
   details?: any;
 }> {
@@ -338,12 +335,12 @@ export async function sendLineToStudent(payload: SendStudentPayload): Promise<{
     }
   }
 
-  // โหมดจำลอง (Simulated Mode)
   return {
-    success: true,
-    mode: "SIMULATED",
-    message: `[จำลอง] ส่งโน้ตความคิดเห็นไปยัง ID Line "${payload.studentLineId}" สำเร็จเรียบร้อย`,
-    details: flexMessage,
+    success: false,
+    mode: "REAL_LINE",
+    message: !token
+      ? "ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN"
+      : `ไม่สามารถส่งเข้า LINE ได้ เนื่องจากนักศึกษายังไม่ได้เชื่อมต่อบัญชี LINE (${payload.studentLineId})`,
   };
 }
 

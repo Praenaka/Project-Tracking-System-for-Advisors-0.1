@@ -43,7 +43,7 @@ export async function PATCH(
         content: noteText.trim(),
         sentAt: new Date().toISOString(),
         sentToLineId: submission.lineId,
-        deliveryStatus: (lineResult.mode === "REAL_LINE" ? "SENT" : "SIMULATED") as "SENT" | "SIMULATED",
+        deliveryStatus: (lineResult.success ? "SENT" : "FAILED") as "SENT" | "FAILED",
       };
 
       nextNotes.unshift(newNote);

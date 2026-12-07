@@ -8,7 +8,7 @@ export interface NoteItem {
   content: string;
   sentAt: string;
   sentToLineId: string;
-  deliveryStatus: "SENT" | "SIMULATED" | "FAILED";
+  deliveryStatus: "SENT" | "FAILED";
 }
 
 export interface SubmissionItem {
