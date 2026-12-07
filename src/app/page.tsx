@@ -250,30 +250,6 @@ export default function AppMain() {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // จำลองการเชื่อมต่อ LIFF สำหรับทดสอบบน Localhost
-  const handleMockLiff = () => {
-    const mockProfile: LiffProfile = {
-      userId: "U_STUDENT_MOCK_123456789",
-      displayName: "นายธนกฤต วิเศษ (LINE)",
-      pictureUrl: "https://api.dicebear.com/7.x/bottts/svg?seed=student_line",
-      statusMessage: "นักศึกษา TU วท.บ.วิทยาการคอมพิวเตอร์",
-      isMock: true,
-    };
-    setLiffProfile(mockProfile);
-    setCurrentUser("general");
-    setIsAdminAuthenticated(false);
-    setActiveTab("FORM");
-    setFormData((prev) => ({
-      ...prev,
-      lineId: mockProfile.userId,
-      studentName: prev.studentName ? prev.studentName : "นายธนกฤต วิเศษ",
-      lineDisplayName: mockProfile.displayName,
-      linePictureUrl: mockProfile.pictureUrl || "",
-    }));
-    setToastMessage("📲 จำลองเชื่อมต่อ LINE (นักศึกษา) สำเร็จ");
-    setTimeout(() => setToastMessage(null), 4000);
-  };
-
   // ฟังก์ชันยืนยันรหัสผ่านอาจารย์ (PIN)
   const handleAdminPinSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -295,7 +271,7 @@ export default function AppMain() {
       setToastMessage("เข้าสู่ระบบสำหรับอาจารย์ที่ปรึกษาสำเร็จ");
       setTimeout(() => setToastMessage(null), 3000);
     } else {
-      setAdminPinError("รหัสผ่านไม่ถูกต้อง (รหัสเริ่มต้น: 1234)");
+      setAdminPinError("รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง");
     }
   };
 
@@ -755,7 +731,7 @@ export default function AppMain() {
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                มหาวิทยาลัยธรรมศาสตร์ • จัดเก็บไฟล์ใน uploads • จัดเก็บข้อมูล mock json • ส่งผ่าน LINE
+                มหาวิทยาลัยธรรมศาสตร์ • ระบบรับส่งโครงงานและแจ้งเตือนผ่าน LINE
               </p>
             </div>
           </div>
@@ -926,7 +902,7 @@ export default function AppMain() {
                   กรอกรายละเอียดโครงการและแนบไฟล์ PDF
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  เมื่อกดบันทึก ข้อมูลจะถูกจัดเก็บลง <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">data/submissions.json</code> ไฟล์จะถูกเซฟใน <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">uploads/</code> และส่งแจ้งเตือนเข้า LINE อาจารย์ทันที
+                  เมื่อกดบันทึก ข้อมูลและไฟล์เอกสาร PDF จะถูกจัดเก็บลงระบบฐานข้อมูลอย่างถาวร และส่งแจ้งเตือนเข้า LINE อาจารย์ที่ปรึกษาทันที
                 </p>
               </div>
 
@@ -996,19 +972,10 @@ export default function AppMain() {
                     <button
                       type="button"
                       onClick={handleLiffLogin}
-                      className="px-3.5 py-2 bg-[#06C755] hover:bg-[#05a948] text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition"
+                      className="px-4 py-2.5 bg-[#06C755] hover:bg-[#05a948] text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition"
                     >
                       <Smartphone className="w-3.5 h-3.5" />
                       เข้าสู่ระบบด้วย LINE
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleMockLiff}
-                      title="กดเพื่อจำลองข้อมูล LINE สำหรับทดสอบบน localhost ทันที"
-                      className="px-3 py-2 bg-white hover:bg-slate-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-1 transition shadow-xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      จำลอง LIFF (Demo)
                     </button>
                   </div>
                 </div>
@@ -1163,7 +1130,7 @@ export default function AppMain() {
                           คลิกหรือลากไฟล์ PDF มาวางที่นี่
                         </p>
                         <p className="text-[11px] text-slate-400">
-                          เฉพาะไฟล์นามสกุล .pdf (บันทึกจัดเก็บใน root project)
+                          รองรับไฟล์เอกสารนามสกุล .pdf
                         </p>
                       </div>
                     )}
@@ -1293,7 +1260,7 @@ export default function AppMain() {
                   เข้าสู่ระบบสำหรับอาจารย์ที่ปรึกษา
                 </h2>
                 <p className="text-xs text-slate-500">
-                  กรุณากรอกรหัสผ่านเพื่อเข้าดูรายงานและตรวจโครงงาน (รหัสผ่านเริ่มต้น: 1234)
+                  กรุณากรอกรหัสผ่านเพื่อเข้าดูรายงานและตรวจโครงงาน
                 </p>
               </div>
 
@@ -1304,7 +1271,7 @@ export default function AppMain() {
                   </label>
                   <input
                     type="password"
-                    placeholder="กรอกรหัสผ่าน (เช่น 1234)"
+                    placeholder="กรอกรหัสผ่านอาจารย์"
                     value={adminPinInput}
                     onChange={(e) => setAdminPinInput(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1352,7 +1319,7 @@ export default function AppMain() {
                   ติดตามความคืบหน้าโครงงาน ({submissions.length} รายการ)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  ระบบเชื่อมต่อข้อมูลจาก <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">data/submissions.json</code> และ <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">uploads/</code> รองรับค้นหา กรอง เปลี่ยนสถานะ และส่งออก Excel
+                  จัดเก็บข้อมูลและไฟล์ PDF ถาวรบนฐานข้อมูล Supabase • รองรับค้นหา กรอง เปลี่ยนสถานะ ส่งโน้ตเข้า LINE และส่งออก Excel
                 </p>
               </div>
 
@@ -2266,7 +2233,7 @@ export default function AppMain() {
                   เข้าสู่ระบบสำหรับอาจารย์ที่ปรึกษา
                 </h3>
                 <p className="text-xs text-slate-500">
-                  กรุณากรอกรหัสผ่านเพื่อเข้าดูรายงานและตรวจโครงงาน (รหัสผ่านเริ่มต้น: 1234)
+                  กรุณากรอกรหัสผ่านเพื่อเข้าดูรายงานและตรวจโครงงาน
                 </p>
               </div>
 
