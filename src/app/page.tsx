@@ -66,7 +66,7 @@ export default function AppMain() {
   const [formData, setFormData] = useState({
     projectTitle: "",
     groupName: "",
-    department: "วิทยาการคอมพิวเตอร์",
+    department: "คอมพิวเตอร์ธุรกิจดิจิทัล",
     studentName: "",
     studentId: "",
     lineId: "",
@@ -80,6 +80,7 @@ export default function AppMain() {
   const [liffProfile, setLiffProfile] = useState<LiffProfile | null>(null);
   const [isLiffReady, setIsLiffReady] = useState<boolean>(false);
   const [isLiffLoading, setIsLiffLoading] = useState<boolean>(true);
+  const [isLiffConnecting, setIsLiffConnecting] = useState<boolean>(false);
   const [liffError, setLiffError] = useState<string | null>(null);
 
   // โมดอลเขียนโน้ตของอาจารย์
@@ -159,9 +160,59 @@ export default function AppMain() {
     return null;
   };
 
+  // นำข้อมูลโปรไฟล์ LINE ที่เชื่อมต่อสำเร็จมาเติมลงฟอร์มและกำหนดสิทธิ์
+  const applyLiffProfile = (profile: LiffProfile, configuredAdvisorId?: string) => {
+    setLiffProfile(profile);
+    setLiffError(null);
+
+    // เติม LINE User ID ลงในแบบฟอร์มเสมอ (ไม่ว่าจะเป็นบัญชีนักศึกษาหรืออาจารย์ที่ทดสอบส่งงาน)
+    setFormData((prev) => ({
+      ...prev,
+      lineId: profile.userId,
+      studentName: prev.studentName ? prev.studentName : profile.displayName,
+      lineDisplayName: profile.displayName,
+      linePictureUrl: profile.pictureUrl || "",
+    }));
+
+    const targetAdvId = configuredAdvisorId || lineStatus.advisorId || "U41bd7b5a88f4dff8fd2ea69d9b34a873";
+    const isAdvisor = profile.userId === targetAdvId;
+
+    let preferForm = false;
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab")?.toUpperCase();
+      const roleParam = params.get("role");
+      if (tabParam === "FORM" || roleParam === "general" || sessionStorage.getItem("tru_prefer_form") === "1") {
+        preferForm = true;
+      }
+      try {
+        sessionStorage.removeItem("tru_prefer_form");
+      } catch {}
+    }
+
+    if (isAdvisor) {
+      setIsAdminAuthenticated(true);
+      if (preferForm) {
+        setCurrentUser("general");
+        setActiveTab("FORM");
+        setToastMessage(`✅ เชื่อมต่อบัญชี LINE (${profile.displayName}) สำเร็จ พร้อมส่งโครงงานแล้ว`);
+      } else {
+        setCurrentUser("admin");
+        setActiveTab("REPORT");
+        setToastMessage(`👨‍🏫 ยินดีต้อนรับ อาจารย์ ${profile.displayName} (เข้าสู่ระบบอาจารย์อัตโนมัติ)`);
+      }
+    } else {
+      setCurrentUser("general");
+      setIsAdminAuthenticated(false);
+      setActiveTab("FORM");
+      setToastMessage(`🎓 เชื่อมต่อ LINE สำเร็จ: ยินดีต้อนรับ ${profile.displayName}`);
+    }
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
   // เริ่มต้นทำงาน LINE LIFF SDK
   const initLiff = async (targetLiffId?: string, configuredAdvisorId?: string) => {
-    const liffIdToUse = targetLiffId || process.env.NEXT_PUBLIC_LIFF_ID;
+    const liffIdToUse = targetLiffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK";
     if (!liffIdToUse) {
       setIsLiffLoading(false);
       return;
@@ -169,9 +220,10 @@ export default function AppMain() {
 
     try {
       setIsLiffLoading(true);
+      setLiffError(null);
       const liff = await waitForLiffSdk();
       if (!liff) {
-        setLiffError("ไม่สามารถโหลด LINE SDK ได้ กรุณารีเฟรชหน้าเว็บ");
+        setLiffError("ไม่สามารถโหลด LINE SDK ได้ กรุณากดเปิดผ่านลิงก์ LINE LIFF โดยตรงหรือรีเฟรชหน้าเว็บ");
         setIsLiffLoading(false);
         return;
       }
@@ -180,44 +232,28 @@ export default function AppMain() {
       setIsLiffReady(true);
 
       if (liff.isLoggedIn()) {
-        const profile = await liff.getProfile();
-        const userProfile: LiffProfile = {
-          userId: profile.userId,
-          displayName: profile.displayName,
-          pictureUrl: profile.pictureUrl,
-          statusMessage: profile.statusMessage,
-        };
-        setLiffProfile(userProfile);
-
-        // ตรวจสอบสิทธิ์อัตโนมัติจาก LINE User ID:
-        // ถ้ารหัส LINE ตรงกับอาจารย์ที่ปรึกษา -> เปิดหน้ารายงานและให้สิทธิ์ Admin ทันที
-        // ถ้ารหัส LINE เป็นของนักศึกษา -> ให้สิทธิ์ General และแสดงเฉพาะฟอร์มส่งงาน
-        const targetAdvId = configuredAdvisorId || lineStatus.advisorId || "U41bd7b5a88f4dff8fd2ea69d9b34a873";
-        const isAdvisor = profile.userId === targetAdvId;
-
-        if (isAdvisor) {
-          setCurrentUser("admin");
-          setIsAdminAuthenticated(true);
-          setActiveTab("REPORT");
-          setToastMessage(`👨‍🏫 ยินดีต้อนรับ อาจารย์ ${profile.displayName} (เข้าสู่ระบบอาจารย์อัตโนมัติ)`);
-        } else {
-          setCurrentUser("general");
-          setIsAdminAuthenticated(false);
-          setActiveTab("FORM");
-          setFormData((prev) => ({
-            ...prev,
-            lineId: profile.userId,
-            studentName: prev.studentName ? prev.studentName : profile.displayName,
-            lineDisplayName: profile.displayName,
-            linePictureUrl: profile.pictureUrl || "",
-          }));
-          setToastMessage(`🎓 ยินดีต้อนรับ ${profile.displayName} (นักศึกษา)`);
+        try {
+          const profile = await liff.getProfile();
+          const userProfile: LiffProfile = {
+            userId: profile.userId,
+            displayName: profile.displayName,
+            pictureUrl: profile.pictureUrl,
+            statusMessage: profile.statusMessage,
+          };
+          applyLiffProfile(userProfile, configuredAdvisorId);
+        } catch (profileErr: any) {
+          // โทเคนเดิมในเบราว์เซอร์หมดอายุ (401) -> ล้างเซสชันเก่าออกเพื่อให้กดล็อกอินใหม่ได้ทันที
+          console.warn("LIFF profile expired, clearing stale session:", profileErr);
+          try {
+            liff.logout();
+          } catch {}
+          setLiffProfile(null);
+          setLiffError("เซสชัน LINE เดิมหมดอายุ กรุณากดปุ่ม 'เข้าสู่ระบบด้วย LINE' เพื่อเชื่อมต่อใหม่อีกครั้ง");
         }
-        setTimeout(() => setToastMessage(null), 4000);
       }
     } catch (err: any) {
       console.error("LIFF Init error:", err);
-      setLiffError(err.message || "เกิดข้อผิดพลาดในการโหลด LIFF");
+      setLiffError(err?.message || "เกิดข้อผิดพลาดในการโหลด LIFF กรุณาลองเปิดผ่านแอป LINE");
     } finally {
       setIsLiffLoading(false);
     }
@@ -230,40 +266,71 @@ export default function AppMain() {
       const data = await res.json();
       setLineStatus(data);
       const advId = data.advisorId || "U41bd7b5a88f4dff8fd2ea69d9b34a873";
-      if (data.liffId) {
-        setLineSettings((prev) => ({ ...prev, liffId: data.liffId, advisorId: advId }));
-        initLiff(data.liffId, advId);
-      } else if (process.env.NEXT_PUBLIC_LIFF_ID) {
-        initLiff(process.env.NEXT_PUBLIC_LIFF_ID, advId);
-      } else {
-        setIsLiffLoading(false);
-      }
+      const resolvedLiffId = data.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK";
+      setLineSettings((prev) => ({ ...prev, liffId: resolvedLiffId, advisorId: advId }));
+      initLiff(resolvedLiffId, advId);
     } catch (err) {
       console.error("Fetch line status error:", err);
-      setIsLiffLoading(false);
+      initLiff(process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK");
     }
   };
 
   const handleLiffLogin = async () => {
-    const liffIdToUse = lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID;
+    const liffIdToUse = lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK";
+    setIsLiffConnecting(true);
+    setLiffError(null);
+
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem("tru_prefer_form", "1");
+      } catch {}
+    }
+
     try {
       const liff = await waitForLiffSdk(5000);
       if (liff) {
-        if (!isLiffReady && liffIdToUse) {
+        if (!isLiffReady) {
           await liff.init({ liffId: liffIdToUse });
           setIsLiffReady(true);
         }
-        liff.login();
+
+        // หาก SDK มองว่าล็อกอินอยู่แล้ว ให้ลองดึงโปรไฟล์ก่อน ถ้าหมดอายุให้ logout แล้วค่อย login ใหม่
+        if (liff.isLoggedIn()) {
+          try {
+            const profile = await liff.getProfile();
+            applyLiffProfile(
+              {
+                userId: profile.userId,
+                displayName: profile.displayName,
+                pictureUrl: profile.pictureUrl,
+                statusMessage: profile.statusMessage,
+              },
+              lineStatus.advisorId
+            );
+            setIsLiffConnecting(false);
+            return;
+          } catch {
+            try {
+              liff.logout();
+            } catch {}
+          }
+        }
+
+        const cleanRedirectUri =
+          typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+        liff.login(cleanRedirectUri ? { redirectUri: cleanRedirectUri } : undefined);
         return;
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("LIFF login fallback:", err);
+      setLiffError(err?.message || "กำลังเปลี่ยนเส้นทางไปยัง LINE LIFF...");
     }
 
     // Fallback: พาเปิดผ่านลิงก์ LIFF โดยตรงหากเบราว์เซอร์บล็อก SDK
     if (liffIdToUse && typeof window !== "undefined") {
       window.location.href = `https://liff.line.me/${liffIdToUse}`;
     } else {
+      setIsLiffConnecting(false);
       alert("ไม่สามารถเชื่อมต่อ LINE ได้ กรุณาเปิดลิงก์ผ่านแอป LINE หรือรีเฟรชหน้าเว็บครับ");
     }
   };
@@ -275,7 +342,7 @@ export default function AppMain() {
       if (liff && liff.isLoggedIn()) {
         liff.logout();
       }
-    } catch {}
+    } catch { }
     setLiffProfile(null);
     setFormData((prev) => ({
       ...prev,
@@ -812,44 +879,40 @@ export default function AppMain() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap gap-2 py-2">
               <button
                 onClick={() => setActiveTab("REPORT")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
-                  activeTab === "REPORT"
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "REPORT"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-200"
-                }`}
+                  }`}
               >
                 <FileText className="w-3.5 h-3.5" />
                 หน้ารายงานสำหรับอาจารย์ ({submissions.length})
               </button>
               <button
                 onClick={() => setActiveTab("FORM")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
-                  activeTab === "FORM"
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "FORM"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-200"
-                }`}
+                  }`}
               >
                 <Upload className="w-3.5 h-3.5" />
                 ดูแบบฟอร์มส่งงาน (มุมมองนักศึกษา)
               </button>
               <button
                 onClick={() => setActiveTab("LINE_PREVIEW")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
-                  activeTab === "LINE_PREVIEW"
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "LINE_PREVIEW"
                     ? "bg-[#06C755] text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-200"
-                }`}
+                  }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
                 ตัวอย่างการแจ้งเตือนใน LINE
               </button>
               <button
                 onClick={() => setActiveTab("SETTINGS")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
-                  activeTab === "SETTINGS"
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "SETTINGS"
                     ? "bg-slate-900 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-200"
-                }`}
+                  }`}
               >
                 <Settings className="w-3.5 h-3.5" />
                 ⚙️ คู่มือและวิธีใช้งานจริง (LINE API)
@@ -998,17 +1061,31 @@ export default function AppMain() {
                       <p className="text-xs text-slate-600 mt-0.5">
                         เมื่อเปิดผ่าน LINE หรือเข้าสู่ระบบด้วย LINE ระบบจะดึงชื่อและ <strong>LINE User ID</strong> มากรอกในฟอร์มให้อัตโนมัติ 100% อาจารย์จะสามารถส่งโน้ตแจ้งเตือนเข้ามือถือของคุณได้จริง
                       </p>
+                      {liffError && (
+                        <p className="text-[11px] text-rose-600 font-semibold mt-1.5 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          {liffError}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
+                      disabled={isLiffConnecting}
                       onClick={handleLiffLogin}
-                      className="px-4 py-2.5 bg-[#06C755] hover:bg-[#05a948] text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition"
+                      className="px-4 py-2.5 bg-[#06C755] hover:bg-[#05a948] disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition"
                     >
                       <Smartphone className="w-3.5 h-3.5" />
-                      เข้าสู่ระบบด้วย LINE
+                      {isLiffConnecting ? "กำลังเชื่อมต่อ LINE..." : "เข้าสู่ระบบด้วย LINE"}
                     </button>
+                    <a
+                      href={`https://liff.line.me/${lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK"}`}
+                      className="px-3 py-2.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      เปิดผ่าน LINE LIFF
+                    </a>
                   </div>
                 </div>
               )}
@@ -1118,16 +1195,24 @@ export default function AppMain() {
                     </div>
                   ) : (
                     <div className="p-4 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <p className="text-xs text-slate-700">
-                        กรุณากดปุ่มด้านขวาเพื่อเชื่อมต่อบัญชี LINE ของคุณ (ไม่ต้องพิมพ์รหัสเอง)
-                      </p>
+                      <div className="space-y-1">
+                        <p className="text-xs text-slate-700">
+                          กรุณากดปุ่มด้านขวาเพื่อเชื่อมต่อบัญชี LINE ของคุณ (ไม่ต้องพิมพ์รหัสเอง)
+                        </p>
+                        {liffError && (
+                          <p className="text-[11px] text-rose-600 font-semibold">
+                            ⚠️ {liffError}
+                          </p>
+                        )}
+                      </div>
                       <button
                         type="button"
+                        disabled={isLiffConnecting}
                         onClick={handleLiffLogin}
-                        className="px-4 py-2 bg-[#06C755] hover:bg-[#05a948] text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition"
+                        className="px-4 py-2 bg-[#06C755] hover:bg-[#05a948] disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition"
                       >
                         <Smartphone className="w-3.5 h-3.5" />
-                        เข้าสู่ระบบด้วย LINE
+                        {isLiffConnecting ? "กำลังเชื่อมต่อ LINE..." : "เข้าสู่ระบบด้วย LINE"}
                       </button>
                     </div>
                   )}
@@ -1387,11 +1472,10 @@ export default function AppMain() {
               {/* 1. ทั้งหมด */}
               <div
                 onClick={() => setStatusFilter("ALL")}
-                className={`p-4 rounded-2xl border transition cursor-pointer ${
-                  statusFilter === "ALL"
+                className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === "ALL"
                     ? "bg-slate-900 text-white border-slate-900 shadow-md"
                     : "bg-white text-slate-800 border-slate-200 hover:border-slate-400 shadow-xs"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold opacity-80">ทั้งหมด</span>
@@ -1404,11 +1488,10 @@ export default function AppMain() {
               {/* 2. รอตรวจ */}
               <div
                 onClick={() => setStatusFilter("PENDING")}
-                className={`p-4 rounded-2xl border transition cursor-pointer ${
-                  statusFilter === "PENDING"
+                className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === "PENDING"
                     ? "bg-amber-500 text-white border-amber-600 shadow-md"
                     : "bg-white text-slate-800 border-amber-200 hover:border-amber-400 shadow-xs"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-amber-700">รอตรวจ</span>
@@ -1421,11 +1504,10 @@ export default function AppMain() {
               {/* 3. มีข้อเสนอแนะ / ส่งกลับแก้ไข */}
               <div
                 onClick={() => setStatusFilter("NEEDS_REVISION")}
-                className={`p-4 rounded-2xl border transition cursor-pointer ${
-                  statusFilter === "NEEDS_REVISION"
+                className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === "NEEDS_REVISION"
                     ? "bg-blue-600 text-white border-blue-700 shadow-md"
                     : "bg-white text-slate-800 border-blue-200 hover:border-blue-400 shadow-xs"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-blue-700">มีข้อเสนอแนะ</span>
@@ -1438,11 +1520,10 @@ export default function AppMain() {
               {/* 4. ผ่านการอนุมัติ */}
               <div
                 onClick={() => setStatusFilter("APPROVED")}
-                className={`p-4 rounded-2xl border transition cursor-pointer ${
-                  statusFilter === "APPROVED"
+                className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === "APPROVED"
                     ? "bg-emerald-600 text-white border-emerald-700 shadow-md"
                     : "bg-white text-slate-800 border-emerald-200 hover:border-emerald-400 shadow-xs"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-700">ผ่านการอนุมัติ</span>
@@ -1615,11 +1696,10 @@ export default function AppMain() {
                                   )}
                                   <span
                                     title={item.lineId}
-                                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded inline-block max-w-[130px] truncate ${
-                                      item.lineId.startsWith("U") && item.lineId.length > 20
+                                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded inline-block max-w-[130px] truncate ${item.lineId.startsWith("U") && item.lineId.length > 20
                                         ? "bg-emerald-50 text-emerald-800 font-semibold"
                                         : "bg-slate-100 text-slate-600"
-                                    }`}
+                                      }`}
                                   >
                                     {item.lineId}
                                   </span>
@@ -1768,11 +1848,10 @@ export default function AppMain() {
                       <button
                         type="button"
                         onClick={() => setNoteStatus("NEEDS_REVISION")}
-                        className={`p-2.5 rounded-xl border text-left font-bold flex items-center gap-2 transition ${
-                          noteStatus === "NEEDS_REVISION"
+                        className={`p-2.5 rounded-xl border text-left font-bold flex items-center gap-2 transition ${noteStatus === "NEEDS_REVISION"
                             ? "bg-blue-50 border-blue-500 text-blue-700"
                             : "bg-slate-50 border-slate-200 text-slate-600"
-                        }`}
+                          }`}
                       >
                         <AlertCircle className="w-4 h-4 text-blue-500" />
                         มีข้อเสนอแนะ / ส่งกลับแก้
@@ -1780,11 +1859,10 @@ export default function AppMain() {
                       <button
                         type="button"
                         onClick={() => setNoteStatus("APPROVED")}
-                        className={`p-2.5 rounded-xl border text-left font-bold flex items-center gap-2 transition ${
-                          noteStatus === "APPROVED"
+                        className={`p-2.5 rounded-xl border text-left font-bold flex items-center gap-2 transition ${noteStatus === "APPROVED"
                             ? "bg-emerald-50 border-emerald-500 text-emerald-700"
                             : "bg-slate-50 border-slate-200 text-slate-600"
-                        }`}
+                          }`}
                       >
                         <CheckCircle className="w-4 h-4 text-emerald-500" />
                         ผ่านการอนุมัติ
@@ -1991,11 +2069,10 @@ export default function AppMain() {
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                      lineStatus.isConfigured
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${lineStatus.isConfigured
                         ? "bg-emerald-100 text-emerald-600"
                         : "bg-amber-100 text-amber-600"
-                    }`}
+                      }`}
                   >
                     <Smartphone className="w-6 h-6" />
                   </div>
@@ -2012,11 +2089,10 @@ export default function AppMain() {
                 </div>
 
                 <span
-                  className={`text-xs font-bold px-3 py-1 rounded-full ${
-                    lineStatus.isConfigured
+                  className={`text-xs font-bold px-3 py-1 rounded-full ${lineStatus.isConfigured
                       ? "bg-emerald-500 text-white"
                       : "bg-amber-100 text-amber-800"
-                  }`}
+                    }`}
                 >
                   {lineStatus.isConfigured ? "พร้อมใช้งานจริง" : "ยังไม่เชื่อมต่อ"}
                 </span>
@@ -2026,11 +2102,10 @@ export default function AppMain() {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      lineStatus.hasLiffId
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${lineStatus.hasLiffId
                         ? "bg-emerald-100 text-[#06C755]"
                         : "bg-slate-100 text-slate-500"
-                    }`}
+                      }`}
                   >
                     <Sparkles className="w-5 h-5" />
                   </div>
@@ -2059,11 +2134,10 @@ export default function AppMain() {
                 </div>
 
                 <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    lineStatus.hasLiffId
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${lineStatus.hasLiffId
                       ? "bg-emerald-100 text-emerald-800"
                       : "bg-slate-100 text-slate-600"
-                  }`}
+                    }`}
                 >
                   {lineStatus.hasLiffId ? "เปิดใช้งาน LIFF แล้ว" : "ยังไม่ได้ตั้งค่า"}
                 </span>
@@ -2073,11 +2147,10 @@ export default function AppMain() {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      lineStatus.isDatabaseConfigured
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${lineStatus.isDatabaseConfigured
                         ? "bg-emerald-100 text-emerald-600"
                         : "bg-amber-100 text-amber-600"
-                    }`}
+                      }`}
                   >
                     <Layers className="w-5 h-5" />
                   </div>
@@ -2094,11 +2167,10 @@ export default function AppMain() {
                 </div>
 
                 <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    lineStatus.isDatabaseConfigured
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${lineStatus.isDatabaseConfigured
                       ? "bg-emerald-100 text-emerald-800"
                       : "bg-amber-100 text-amber-800"
-                  }`}
+                    }`}
                 >
                   {lineStatus.isDatabaseConfigured ? "ฐานข้อมูลถาวร" : "ยังไม่เชื่อมต่อ"}
                 </span>
