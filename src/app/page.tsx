@@ -933,34 +933,6 @@ export default function AppMain() {
             </div>
           )}
         </div>
-
-        {/* Sub-menu Tabs (แสดงเฉพาะอาจารย์ที่ผ่านการยืนยันสิทธิ์แล้วเท่านั้น! สำหรับนักศึกษาจะไม่แสดงแถบนี้) */}
-        {currentUser === "admin" && isAdminAuthenticated && (
-          <div className="bg-slate-50 border-t border-slate-200">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap gap-2 py-2">
-              <button
-                onClick={() => setActiveTab("REPORT")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "REPORT"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-200"
-                  }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                หน้ารายงานสำหรับอาจารย์ ({submissions.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("SETTINGS")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === "SETTINGS"
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-200"
-                  }`}
-              >
-                <Settings className="w-3.5 h-3.5" />
-                สถานะการเชื่อมต่อระบบ
-              </button>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Main Content Area */}
