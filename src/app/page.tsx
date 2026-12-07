@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   FileText,
   Send,
@@ -82,6 +82,7 @@ export default function AppMain() {
   const [isLiffLoading, setIsLiffLoading] = useState<boolean>(true);
   const [isLiffConnecting, setIsLiffConnecting] = useState<boolean>(false);
   const [liffError, setLiffError] = useState<string | null>(null);
+  const liffInitPromiseRef = useRef<Promise<boolean> | null>(null);
 
   // โมดอลเขียนโน้ตของอาจารย์
   const [activeModalItem, setActiveModalItem] = useState<SubmissionItem | null>(null);
@@ -210,6 +211,31 @@ export default function AppMain() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
+  // เริ่มต้น LIFF แบบป้องกันการเรียกซ้ำและการค้าง (มี timeout 4.5 วินาที)
+  const ensureLiffInitialized = async (liff: any, liffIdToUse: string): Promise<boolean> => {
+    if (isLiffReady) return true;
+    if (liffInitPromiseRef.current) return liffInitPromiseRef.current;
+
+    const initPromise = Promise.race<boolean>([
+      liff
+        .init({ liffId: liffIdToUse })
+        .then(() => {
+          setIsLiffReady(true);
+          return true;
+        })
+        .catch((err: any) => {
+          console.error("LIFF init rejected:", err);
+          return false;
+        }),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 4500)),
+    ]).finally(() => {
+      liffInitPromiseRef.current = null;
+    });
+
+    liffInitPromiseRef.current = initPromise;
+    return initPromise;
+  };
+
   // เริ่มต้นทำงาน LINE LIFF SDK
   const initLiff = async (targetLiffId?: string, configuredAdvisorId?: string) => {
     const liffIdToUse = targetLiffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK";
@@ -221,15 +247,18 @@ export default function AppMain() {
     try {
       setIsLiffLoading(true);
       setLiffError(null);
-      const liff = await waitForLiffSdk();
+      const liff = await waitForLiffSdk(5000);
       if (!liff) {
-        setLiffError("ไม่สามารถโหลด LINE SDK ได้ กรุณากดเปิดผ่านลิงก์ LINE LIFF โดยตรงหรือรีเฟรชหน้าเว็บ");
+        setLiffError("ไม่สามารถโหลด LINE SDK ได้ กรุณากดปุ่ม 'เปิดผ่าน LINE LIFF'");
         setIsLiffLoading(false);
         return;
       }
 
-      await liff.init({ liffId: liffIdToUse });
-      setIsLiffReady(true);
+      const ok = await ensureLiffInitialized(liff, liffIdToUse);
+      if (!ok) {
+        setIsLiffLoading(false);
+        return;
+      }
 
       if (liff.isLoggedIn()) {
         try {
@@ -277,6 +306,7 @@ export default function AppMain() {
 
   const handleLiffLogin = async () => {
     const liffIdToUse = lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK";
+    const directLiffUrl = `https://liff.line.me/${liffIdToUse}?tab=FORM&role=general`;
     setIsLiffConnecting(true);
     setLiffError(null);
 
@@ -286,52 +316,68 @@ export default function AppMain() {
       } catch {}
     }
 
+    // ตัวกันปุ่มค้าง: หากไม่เปลี่ยนหน้าภายใน 5 วินาที ให้ปลดล็อกปุ่มเสมอ
+    const safetyReset = setTimeout(() => {
+      setIsLiffConnecting(false);
+    }, 5000);
+
     try {
-      const liff = await waitForLiffSdk(5000);
-      if (liff) {
-        if (!isLiffReady) {
-          await liff.init({ liffId: liffIdToUse });
-          setIsLiffReady(true);
-        }
+      // @ts-ignore
+      const existingLiff = typeof window !== "undefined" ? window.liff : null;
+      const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+      const isMobileOrLineIab = /Line\/|Android|iPhone|iPad|iPod/i.test(ua);
+      const alreadyInLiffClient = !!(existingLiff && typeof existingLiff.isInClient === "function" && existingLiff.isInClient());
 
-        // หาก SDK มองว่าล็อกอินอยู่แล้ว ให้ลองดึงโปรไฟล์ก่อน ถ้าหมดอายุให้ logout แล้วค่อย login ใหม่
-        if (liff.isLoggedIn()) {
-          try {
-            const profile = await liff.getProfile();
-            applyLiffProfile(
-              {
-                userId: profile.userId,
-                displayName: profile.displayName,
-                pictureUrl: profile.pictureUrl,
-                statusMessage: profile.statusMessage,
-              },
-              lineStatus.advisorId
-            );
-            setIsLiffConnecting(false);
-            return;
-          } catch {
-            try {
-              liff.logout();
-            } catch {}
-          }
-        }
-
-        const cleanRedirectUri =
-          typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
-        liff.login(cleanRedirectUri ? { redirectUri: cleanRedirectUri } : undefined);
+      // กรณีเปิดผ่านมือถือหรือ LINE In-App Browser โดยยังไม่ได้อยู่ในหน้าต่าง LIFF จริง:
+      // พาเข้าลิงก์ liff.line.me ทันทีเพื่อให้แอป LINE ยืนยันตัวตนอัตโนมัติ (ไม่ค้าง ไม่ต้องพิมพ์รหัส)
+      if (isMobileOrLineIab && !alreadyInLiffClient && typeof window !== "undefined") {
+        window.location.href = directLiffUrl;
         return;
+      }
+
+      const liff = existingLiff || (await waitForLiffSdk(3500));
+      if (liff) {
+        const ok = await ensureLiffInitialized(liff, liffIdToUse);
+        if (ok) {
+          if (liff.isLoggedIn()) {
+            try {
+              const profile = await liff.getProfile();
+              clearTimeout(safetyReset);
+              applyLiffProfile(
+                {
+                  userId: profile.userId,
+                  displayName: profile.displayName,
+                  pictureUrl: profile.pictureUrl,
+                  statusMessage: profile.statusMessage,
+                },
+                lineStatus.advisorId
+              );
+              setIsLiffConnecting(false);
+              return;
+            } catch {
+              try {
+                liff.logout();
+              } catch {}
+            }
+          }
+
+          const cleanRedirectUri =
+            typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+          liff.login(cleanRedirectUri ? { redirectUri: cleanRedirectUri } : undefined);
+          return;
+        }
       }
     } catch (err: any) {
       console.error("LIFF login fallback:", err);
       setLiffError(err?.message || "กำลังเปลี่ยนเส้นทางไปยัง LINE LIFF...");
     }
 
-    // Fallback: พาเปิดผ่านลิงก์ LIFF โดยตรงหากเบราว์เซอร์บล็อก SDK
-    if (liffIdToUse && typeof window !== "undefined") {
-      window.location.href = `https://liff.line.me/${liffIdToUse}`;
+    // Fallback: พาเปิดผ่านลิงก์ LIFF โดยตรงทันที
+    if (typeof window !== "undefined") {
+      window.location.href = directLiffUrl;
     } else {
+      clearTimeout(safetyReset);
       setIsLiffConnecting(false);
-      alert("ไม่สามารถเชื่อมต่อ LINE ได้ กรุณาเปิดลิงก์ผ่านแอป LINE หรือรีเฟรชหน้าเว็บครับ");
     }
   };
 
@@ -823,15 +869,30 @@ export default function AppMain() {
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-none">
                   ระบบติดตามโครงงานและส่งงานผ่าน LINE
                 </h1>
-                {lineStatus.isConfigured ? (
+                {currentUser === "admin" ? (
+                  lineStatus.isConfigured ? (
+                    <span className="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 border border-emerald-200">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      ระบบแจ้งเตือน LINE พร้อม ({lineStatus.advisorIdMasked})
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                      ยังไม่ได้ตั้งค่าบอท LINE
+                    </span>
+                  )
+                ) : liffProfile ? (
                   <span className="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 border border-emerald-200">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    เชื่อมต่อ LINE แล้ว ({lineStatus.advisorIdMasked})
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    LINE: {liffProfile.displayName}
                   </span>
                 ) : (
-                  <span className="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                    ยังไม่ได้เชื่อมต่อ LINE
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLiffLogin}
+                    className="text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 border border-amber-200 transition"
+                  >
+                    ยังไม่เชื่อม LINE (กดเพื่อเชื่อม)
+                  </button>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-1">
@@ -1080,7 +1141,7 @@ export default function AppMain() {
                       {isLiffConnecting ? "กำลังเชื่อมต่อ LINE..." : "เข้าสู่ระบบด้วย LINE"}
                     </button>
                     <a
-                      href={`https://liff.line.me/${lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK"}`}
+                      href={`https://liff.line.me/${lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID || "2012570894-93iCupYK"}?tab=FORM&role=general`}
                       className="px-3 py-2.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
