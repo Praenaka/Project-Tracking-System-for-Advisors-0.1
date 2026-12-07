@@ -26,6 +26,7 @@ export async function GET() {
     hasToken: !!token,
     hasAdvisorId: !!advisorId,
     advisorIdMasked: advisorId ? `${advisorId.slice(0, 4)}...${advisorId.slice(-4)}` : "",
+    advisorId: advisorId || "",
     liffId: liffId || "",
     hasLiffId: !!liffId,
   });
@@ -145,12 +146,24 @@ export async function POST(req: NextRequest) {
       const channelIdMatch = existingContent.match(/LINE_CHANNEL_ID="?([^"\n\r]+)"?/);
       const channelSecretMatch = existingContent.match(/LINE_CHANNEL_SECRET="?([^"\n\r]+)"?/);
       const appUrlMatch = existingContent.match(/NEXT_PUBLIC_APP_URL="?([^"\n\r]+)"?/);
+      const sbUrlMatch = existingContent.match(/SUPABASE_URL="?([^"\n\r]+)"?/);
+      const sbKeyMatch = existingContent.match(/SUPABASE_SECRET_KEY="?([^"\n\r]+)"?/);
 
       const channelId = channelIdMatch ? channelIdMatch[1] : (process.env.LINE_CHANNEL_ID || "");
       const channelSecret = channelSecretMatch ? channelSecretMatch[1] : (process.env.LINE_CHANNEL_SECRET || "");
       const appUrl = appUrlMatch ? appUrlMatch[1] : (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000");
+      const sbUrl = sbUrlMatch ? sbUrlMatch[1] : (process.env.SUPABASE_URL || "");
+      const sbKey = sbKeyMatch ? sbKeyMatch[1] : (process.env.SUPABASE_SECRET_KEY || "");
 
-      const envContent = `LINE_CHANNEL_ID="${channelId}"\nLINE_CHANNEL_SECRET="${channelSecret}"\nLINE_CHANNEL_ACCESS_TOKEN="${channelAccessToken.trim()}"\nLINE_ADVISOR_USER_ID="${advisorLineId.trim()}"\nNEXT_PUBLIC_LIFF_ID="${liffVal}"\nNEXT_PUBLIC_APP_URL="${appUrl}"\n`;
+      const envContent =
+        `LINE_CHANNEL_ID="${channelId}"\n` +
+        `LINE_CHANNEL_SECRET="${channelSecret}"\n` +
+        `LINE_CHANNEL_ACCESS_TOKEN="${channelAccessToken.trim()}"\n` +
+        `LINE_ADVISOR_USER_ID="${advisorLineId.trim()}"\n` +
+        `NEXT_PUBLIC_LIFF_ID="${liffVal}"\n` +
+        `NEXT_PUBLIC_APP_URL="${appUrl}"\n` +
+        (sbUrl ? `SUPABASE_URL="${sbUrl}"\n` : "") +
+        (sbKey ? `SUPABASE_SECRET_KEY="${sbKey}"\n` : "");
       fs.writeFileSync(ENV_LOCAL_PATH, envContent, "utf-8");
     } catch (e) {
       console.log("Read-only environment, skipping local file write");

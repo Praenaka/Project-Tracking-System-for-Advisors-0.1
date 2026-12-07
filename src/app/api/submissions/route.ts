@@ -1,11 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SubmissionItem } from "@/lib/types";
 import { sendLineToAdvisor } from "@/lib/line";
-import { getSubmissions, saveSubmissions, saveUploadedFile } from "@/lib/storage";
+import {
+  getSubmissions,
+  createSubmission,
+  saveUploadedFile,
+  isSupabaseConfigured,
+} from "@/lib/storage";
 
 export async function GET() {
-  const items = getSubmissions();
-  return NextResponse.json({ success: true, data: items });
+  try {
+    const items = await getSubmissions();
+    return NextResponse.json({
+      success: true,
+      storage: isSupabaseConfigured() ? "supabase" : "local",
+      data: items,
+    });
+  } catch (error: any) {
+    console.error("GET Submissions API Error:", error);
+    return NextResponse.json(
+      { success: false, message: error.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -26,7 +43,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "กรุณาแนบไฟล์ PDF" }, { status: 400 });
     }
 
-    // จัดเก็บไฟล์แบบปลอดภัย (รองรับทั้ง Vercel Serverless และ Local)
+    // อัปโหลดไฟล์ PDF (ขึ้น Supabase Storage ถาวร หากตั้งค่าไว้)
     const { fileName, fileUrl } = await saveUploadedFile(file);
 
     const timestamp = Date.now();
@@ -47,9 +64,7 @@ export async function POST(req: NextRequest) {
       notes: [],
     };
 
-    const currentList = getSubmissions();
-    currentList.unshift(newSubmission);
-    saveSubmissions(currentList);
+    const savedSubmission = await createSubmission(newSubmission);
 
     // ส่งการแจ้งเตือนไปยัง LINE อาจารย์
     const lineResult = await sendLineToAdvisor({
@@ -67,7 +82,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "บันทึกข้อมูลโครงงานเรียบร้อยแล้ว",
-      data: newSubmission,
+      data: savedSubmission,
       lineResult,
     });
   } catch (error: any) {

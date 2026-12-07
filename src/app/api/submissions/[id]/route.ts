@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SubmissionItem, ProjectStatus } from "@/lib/types";
+import { ProjectStatus } from "@/lib/types";
 import { sendLineToStudent } from "@/lib/line";
-import { getSubmissions, saveSubmissions } from "@/lib/storage";
+import {
+  getSubmissionById,
+  updateSubmission,
+  deleteSubmission,
+} from "@/lib/storage";
 
 // อัปเดตสถานะโครงการ (PATCH)
 export async function PATCH(
@@ -13,21 +17,16 @@ export async function PATCH(
     const body = await req.json();
     const { status, noteText } = body as { status?: ProjectStatus; noteText?: string };
 
-    const list = getSubmissions();
-    const targetIndex = list.findIndex((item) => item.id === id);
+    const submission = await getSubmissionById(id);
 
-    if (targetIndex === -1) {
+    if (!submission) {
       return NextResponse.json(
         { success: false, message: "ไม่พบข้อมูลโครงงานนี้" },
         { status: 404 }
       );
     }
 
-    const submission = list[targetIndex];
-
-    if (status) {
-      submission.status = status;
-    }
+    const nextNotes = Array.isArray(submission.notes) ? [...submission.notes] : [];
 
     // ถ้ามีการแนบโน้ตมาพร้อมการเปลี่ยนสถานะ
     if (noteText && noteText.trim()) {
@@ -47,19 +46,18 @@ export async function PATCH(
         deliveryStatus: (lineResult.mode === "REAL_LINE" ? "SENT" : "SIMULATED") as "SENT" | "SIMULATED",
       };
 
-      if (!submission.notes) {
-        submission.notes = [];
-      }
-      submission.notes.unshift(newNote);
+      nextNotes.unshift(newNote);
     }
 
-    list[targetIndex] = submission;
-    saveSubmissions(list);
+    const updated = await updateSubmission(id, {
+      status: status || submission.status,
+      notes: nextNotes,
+    });
 
     return NextResponse.json({
       success: true,
-      message: `อัปเดตสถานะโครงงานเป็น "${status}" เรียบร้อยแล้ว`,
-      data: submission,
+      message: `อัปเดตสถานะโครงงานเป็น "${status || submission.status}" เรียบร้อยแล้ว`,
+      data: updated,
     });
   } catch (err: any) {
     return NextResponse.json(
@@ -76,18 +74,14 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const list = getSubmissions();
-    const targetIndex = list.findIndex((item) => item.id === id);
+    const removedItem = await deleteSubmission(id);
 
-    if (targetIndex === -1) {
+    if (!removedItem) {
       return NextResponse.json(
         { success: false, message: "ไม่พบข้อมูลโครงงานที่ต้องการลบ" },
         { status: 404 }
       );
     }
-
-    const removedItem = list.splice(targetIndex, 1)[0];
-    saveSubmissions(list);
 
     return NextResponse.json({
       success: true,

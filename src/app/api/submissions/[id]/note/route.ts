@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SubmissionItem, NoteItem } from "@/lib/types";
+import { NoteItem } from "@/lib/types";
 import { sendLineToStudent } from "@/lib/line";
-import { getSubmissions, saveSubmissions } from "@/lib/storage";
+import { getSubmissionById, updateSubmission } from "@/lib/storage";
 
 export async function POST(
   req: NextRequest,
@@ -20,20 +20,13 @@ export async function POST(
       );
     }
 
-    const list = getSubmissions();
-    const targetIndex = list.findIndex((item) => item.id === id);
+    const submission = await getSubmissionById(id);
 
-    if (targetIndex === -1) {
+    if (!submission) {
       return NextResponse.json(
         { success: false, message: "ไม่พบข้อมูลโครงงานนี้" },
         { status: 404 }
       );
-    }
-
-    const submission = list[targetIndex];
-
-    if (newStatus) {
-      submission.status = newStatus;
     }
 
     // ส่งข้อความกลับเข้า LINE ของนักศึกษา
@@ -53,18 +46,16 @@ export async function POST(
       deliveryStatus: lineResult.mode === "REAL_LINE" ? "SENT" : "SIMULATED",
     };
 
-    if (!submission.notes) {
-      submission.notes = [];
-    }
-    submission.notes.unshift(newNote);
-
-    list[targetIndex] = submission;
-    saveSubmissions(list);
+    const nextNotes = Array.isArray(submission.notes) ? [newNote, ...submission.notes] : [newNote];
+    const updated = await updateSubmission(id, {
+      status: newStatus || submission.status,
+      notes: nextNotes,
+    });
 
     return NextResponse.json({
       success: true,
       message: "บันทึกและส่งโน้ตกลับไปยัง LINE นักศึกษาเรียบร้อยแล้ว",
-      data: submission,
+      data: updated,
       lineResult,
     });
   } catch (err: any) {
