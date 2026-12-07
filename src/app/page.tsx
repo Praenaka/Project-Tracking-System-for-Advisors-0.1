@@ -292,13 +292,7 @@ export default function AppMain() {
     if (e) e.preventDefault();
     const cleanPin = adminPinInput.trim();
     const validAdvisorId = lineStatus.advisorId || "U41bd7b5a88f4dff8fd2ea69d9b34a873";
-    if (
-      cleanPin === "1234" ||
-      cleanPin === "tu1234" ||
-      cleanPin === "tu2026" ||
-      cleanPin.toLowerCase() === "admin" ||
-      cleanPin === validAdvisorId
-    ) {
+    if (cleanPin === "Masa2026" || cleanPin === validAdvisorId) {
       setIsAdminAuthenticated(true);
       setCurrentUser("admin");
       setActiveTab("REPORT");
