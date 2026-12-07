@@ -106,6 +106,7 @@ export default function AppMain() {
     advisorId?: string;
     liffId?: string;
     hasLiffId?: boolean;
+    isDatabaseConfigured?: boolean;
   }>({ isConfigured: false });
   const [isSavingLine, setIsSavingLine] = useState<boolean>(false);
 
@@ -134,6 +135,29 @@ export default function AppMain() {
     }
   };
 
+  // รอโหลด LINE LIFF SDK (รองรับกรณีมือถือ/เน็ตช้าที่สคริปต์โหลดช้ากว่า React)
+  const waitForLiffSdk = async (timeoutMs = 8000): Promise<any> => {
+    if (typeof window === "undefined") return null;
+    // @ts-ignore
+    if (window.liff) return window.liff;
+
+    // โหลดสคริปต์เสริมหากยังไม่มีในหน้า
+    if (!document.querySelector('script[src*="liff/edge/2/sdk.js"]')) {
+      const s = document.createElement("script");
+      s.src = "https://static.line-scdn.net/liff/edge/2/sdk.js";
+      s.async = true;
+      document.head.appendChild(s);
+    }
+
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      // @ts-ignore
+      if (window.liff) return window.liff;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    return null;
+  };
+
   // เริ่มต้นทำงาน LINE LIFF SDK
   const initLiff = async (targetLiffId?: string, configuredAdvisorId?: string) => {
     const liffIdToUse = targetLiffId || process.env.NEXT_PUBLIC_LIFF_ID;
@@ -144,9 +168,9 @@ export default function AppMain() {
 
     try {
       setIsLiffLoading(true);
-      // @ts-ignore
-      const liff = typeof window !== "undefined" ? window.liff : null;
+      const liff = await waitForLiffSdk();
       if (!liff) {
+        setLiffError("ไม่สามารถโหลด LINE SDK ได้ กรุณารีเฟรชหน้าเว็บ");
         setIsLiffLoading(false);
         return;
       }
@@ -219,13 +243,27 @@ export default function AppMain() {
     }
   };
 
-  const handleLiffLogin = () => {
-    // @ts-ignore
-    const liff = typeof window !== "undefined" ? window.liff : null;
-    if (liff && isLiffReady) {
-      liff.login();
+  const handleLiffLogin = async () => {
+    const liffIdToUse = lineStatus.liffId || process.env.NEXT_PUBLIC_LIFF_ID;
+    try {
+      const liff = await waitForLiffSdk(5000);
+      if (liff) {
+        if (!isLiffReady && liffIdToUse) {
+          await liff.init({ liffId: liffIdToUse });
+          setIsLiffReady(true);
+        }
+        liff.login();
+        return;
+      }
+    } catch (err) {
+      console.error("LIFF login fallback:", err);
+    }
+
+    // Fallback: พาเปิดผ่านลิงก์ LIFF โดยตรงหากเบราว์เซอร์บล็อก SDK
+    if (liffIdToUse && typeof window !== "undefined") {
+      window.location.href = `https://liff.line.me/${liffIdToUse}`;
     } else {
-      alert("ยังไม่ได้ตั้งค่า LIFF ID หรือ LIFF กำลังโหลด กรุณาตรวจสอบในแท็บตั้งค่า LINE ครับ");
+      alert("ไม่สามารถเชื่อมต่อ LINE ได้ กรุณาเปิดลิงก์ผ่านแอป LINE หรือรีเฟรชหน้าเว็บครับ");
     }
   };
 
@@ -840,7 +878,7 @@ export default function AppMain() {
                 เข้าสู่ระบบเพื่อใช้งานระบบติดตามโครงงาน
               </h2>
               <p className="text-sm text-slate-500 max-w-lg mx-auto">
-                เลือกว่าคุณต้องการเข้าใช้งานในบทบาทใด เพื่อทดสอบการทำงานของระบบ
+                เลือกบทบาทเพื่อเข้าสู่ระบบติดตามโครงงาน
               </p>
             </div>
 
@@ -1252,8 +1290,8 @@ export default function AppMain() {
         {/* ============================================================== */}
         {/* 3. หน้ารายงาน (Dashboard สำหรับอาจารย์พร้อมฟีเจอร์ยกระดับ)     */}
         {/* ============================================================== */}
-        {/* กรณีพยายามเข้าหน้ารายงาน แต่อาจารย์ยังไม่ได้ยืนยันสิทธิ์ */}
-        {activeTab === "REPORT" && !isAdminAuthenticated && (
+        {/* กรณีพยายามเข้าหน้าของอาจารย์ แต่อาจารย์ยังไม่ได้ยืนยันสิทธิ์ */}
+        {(activeTab === "REPORT" || activeTab === "SETTINGS" || activeTab === "LINE_PREVIEW") && !isAdminAuthenticated && (
           <div className="max-w-md mx-auto py-12 px-4">
             <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-xl text-center space-y-6">
               <div className="w-16 h-16 rounded-3xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
@@ -1792,7 +1830,7 @@ export default function AppMain() {
                         </>
                       ) : (
                         <>
-                          <Send className="w-3.5 h-3.5" /> บันทึก & ส่งกลับไปยัง LINE ({activeModalItem.lineId})
+                          <Send className="w-3.5 h-3.5" /> บันทึก & ส่งเข้า LINE ({activeModalItem.lineDisplayName || activeModalItem.studentName})
                         </>
                       )}
                     </button>
@@ -2031,6 +2069,41 @@ export default function AppMain() {
                   }`}
                 >
                   {lineStatus.hasLiffId ? "เปิดใช้งาน LIFF แล้ว" : "ยังไม่ได้ตั้งค่า"}
+                </span>
+              </div>
+
+              {/* Supabase Database Status Sub-row */}
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      lineStatus.isDatabaseConfigured
+                        ? "bg-emerald-100 text-emerald-600"
+                        : "bg-amber-100 text-amber-600"
+                    }`}
+                  >
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800">
+                      3. สถานะฐานข้อมูลถาวร (Supabase Database & PDF Storage)
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {lineStatus.isDatabaseConfigured
+                        ? "เชื่อมต่อฐานข้อมูลถาวรและพื้นที่เก็บไฟล์ PDF บน Supabase เรียบร้อยแล้ว"
+                        : "ยังไม่ได้ตั้งค่า SUPABASE_URL และ SUPABASE_SECRET_KEY"}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    lineStatus.isDatabaseConfigured
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {lineStatus.isDatabaseConfigured ? "ฐานข้อมูลถาวร" : "ยังไม่เชื่อมต่อ"}
                 </span>
               </div>
             </div>

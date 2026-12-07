@@ -20,22 +20,25 @@ export function getAppUrl(): string {
 function getLineConfig() {
   let token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   let advisorLineId = process.env.LINE_ADVISOR_USER_ID;
+  let liffId = process.env.NEXT_PUBLIC_LIFF_ID;
 
-  if (!token || !advisorLineId) {
+  if (!token || !advisorLineId || !liffId) {
     try {
       const envPath = path.join(process.cwd(), ".env.local");
       if (fs.existsSync(envPath)) {
         const raw = fs.readFileSync(envPath, "utf-8");
         const matchToken = raw.match(/LINE_CHANNEL_ACCESS_TOKEN="?([^"\n\r]+)"?/);
         const matchAdvisor = raw.match(/LINE_ADVISOR_USER_ID="?([^"\n\r]+)"?/);
+        const matchLiff = raw.match(/NEXT_PUBLIC_LIFF_ID="?([^"\n\r]+)"?/);
         if (matchToken && !token) token = matchToken[1].trim();
         if (matchAdvisor && !advisorLineId) advisorLineId = matchAdvisor[1].trim();
+        if (matchLiff && !liffId) liffId = matchLiff[1].trim();
       }
     } catch (e) {
       console.error("Read .env.local error:", e);
     }
   }
-  return { token, advisorLineId };
+  return { token, advisorLineId, liffId };
 }
 
 interface SendAdvisorPayload {
@@ -209,7 +212,8 @@ export async function sendLineToStudent(payload: SendStudentPayload): Promise<{
   message: string;
   details?: any;
 }> {
-  const { token } = getLineConfig();
+  const { token, liffId } = getLineConfig();
+  const studentFormUrl = liffId ? `https://liff.line.me/${liffId}` : `${getAppUrl()}/form`;
 
   // ข้อความ Flex Message ส่งกลับหานักศึกษา
   const flexMessage = {
@@ -287,7 +291,7 @@ export async function sendLineToStudent(payload: SendStudentPayload): Promise<{
             action: {
               type: "uri",
               label: "📝 เปิดหน้าส่งงาน / ส่งฉบับแก้ไข",
-              uri: `${getAppUrl()}/form`,
+              uri: studentFormUrl,
             },
           },
         ],

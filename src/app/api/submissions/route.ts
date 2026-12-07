@@ -34,13 +34,33 @@ export async function POST(req: NextRequest) {
     const department = (formData.get("department") as string) || "ไม่ระบุสาขา";
     const studentName = (formData.get("studentName") as string) || "ไม่ระบุชื่อ";
     const studentId = (formData.get("studentId") as string) || "ไม่ระบุรหัส";
-    const lineId = (formData.get("lineId") as string) || "";
+    const lineId = ((formData.get("lineId") as string) || "").trim();
     const lineDisplayName = (formData.get("lineDisplayName") as string) || undefined;
     const linePictureUrl = (formData.get("linePictureUrl") as string) || undefined;
     const file = formData.get("pdfFile") as File | null;
 
+    if (!lineId || !lineId.startsWith("U") || lineId.length <= 20) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "กรุณาเชื่อมต่อบัญชี LINE ก่อนส่งโครงงาน (ไม่พบ LINE User ID ที่ถูกต้อง)",
+        },
+        { status: 400 }
+      );
+    }
+
     if (!file) {
       return NextResponse.json({ success: false, message: "กรุณาแนบไฟล์ PDF" }, { status: 400 });
+    }
+
+    const isPdf =
+      file.name.toLowerCase().endsWith(".pdf") ||
+      file.type === "application/pdf";
+    if (!isPdf) {
+      return NextResponse.json(
+        { success: false, message: "รองรับเฉพาะไฟล์เอกสารนามสกุล .pdf เท่านั้น" },
+        { status: 400 }
+      );
     }
 
     // อัปโหลดไฟล์ PDF (ขึ้น Supabase Storage ถาวร หากตั้งค่าไว้)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { isSupabaseConfigured } from "@/lib/storage";
 
 const ENV_LOCAL_PATH = path.join(process.cwd(), ".env.local");
 
@@ -29,6 +30,7 @@ export async function GET() {
     advisorId: advisorId || "",
     liffId: liffId || "",
     hasLiffId: !!liffId,
+    isDatabaseConfigured: isSupabaseConfigured(),
   });
 }
 
